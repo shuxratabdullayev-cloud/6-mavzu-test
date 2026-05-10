@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FAXR MADAD KONSALT - Buxgalteriya Simulyatori</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- React & Babel CDNs -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <!-- Custom Styles -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+        .glass { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); }
+        .option-card:hover { transform: translateY(-2px); transition: all 0.2s ease; }
+        .progress-bar { transition: width 0.4s ease-in-out; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useMemo } = React;
+
+        // Ikonkalar (Inline SVG)
+        const Icons = {
+            CheckCircle: () => (
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            ),
+            XCircle: () => (
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+            ),
+            Trophy: () => (
+                <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+            ),
+            Calculator: () => (
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="16" y1="14" x2="16" y2="18"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/></svg>
+            )
+        };
+
+        const questionsData = [
+            { q: "Inventarizasiya o‘tkazish paytida komissiya a’zolaridan biri (kamida bir kishi) qatnashmasa, inventarizasiya natijalari qanday hisoblanadi?", a: ["Natijalar haqiqiy (haqiqiy emas) deb topiladi.", "Faqat moddiy javobgar shaxs imzo cheksa kifoya.", "Inventarizasiya natijalari haqiqiy emas deb topiladi."], c: 2 },
+            { q: "Moddiy javobgar shaxslar o‘zgarganda, inventarizasiya o‘tkazilishi shartmi?", a: ["Shart emas, faqat ixtiyoriy.", "Shart, boyliklarni qabul qilish-topshirish dalolatnomasi tuziladi.", "Faqat rahbar buyrug‘iga asosan o‘tkaziladi."], c: 1 },
+            { q: "Inventarizasiya natijasida aniqlangan TMZ kamomadi aybdor shaxs aniqlanmagan taqdirda qaysi schyotga yoziladi?", a: ["9430 «Boshqa operasion xarajatlar»", "2010 «Asosiy ishlab chiqarish»", "9120 «Sotilgan tovarlar tannarxi»"], c: 0 },
+            { q: "Omborga kelib tushgan materiallar uchun ishonchnoma (doverennost) odatda necha kun muddatga beriladi?", a: ["3 kun", "10 kun (agar boyliklarni yetkazib berish vaqt talab qilsa - 1 oy)", "15 kun"], c: 1 },
+            { q: "Quyidagi hujjatlarning qaysi biri TMZlarni omborga kirim qilish uchun asos bo‘la olmaydi?", a: ["Hisobvaraq-faktura", "Kirim orderi", "Ma'lumotnoma (spravka)"], c: 2 },
+            { q: "QQS to‘lovchisi bo‘lgan korxona tovar sotib olganda, hisobvaraq-fakturada ko‘rsatilgan QQS summasini qaysi schyotda aks ettiradi?", a: ["4410 «Byudjetga soliqlar bo‘yicha bo‘nak to‘lovlari (QQS)»", "2910 «Ombordagi tovarlar» (tannarxga qo‘shiladi)", "6410 «Byudjetga to‘lovlar bo‘yicha qarz»"], c: 0 },
+            { q: "TMZlar balansda qanday qiymatda aks ettirilishi shart (BHMS 4-songa muvofiq)?", a: ["Faqat sotib olish narxida.", "Sotib olish qiymati (tannarxi) yoki joriy bozor qiymatining eng kichigi bo‘yicha.", "Faqat bozor qiymatida."], c: 1 },
+            { q: "Korxona 100 dona lampochkani (har biri 5000 so‘mdan) sotib oldi. Ular qaysi schyotda hisobga olinadi?", a: ["1010 «Xom-ashyo va materiallar»", "1080 «Inventar va xo‘jalik jihozlari»", "0100 «Asosiy vositalar»"], c: 1 },
+            { q: "Inventar va xo‘jalik jihozlarini (1080) foydalanishga topshirishda 100% xarajatga chiqarish uchun qanday mezon mavjud?", a: ["Qiymati BHMning 50 baravaridan oshmasligi kerak.", "Qiymati BHMning 10 baravaridan oshmasligi kerak.", "Har qanday summada 100% xarajatga chiqarish mumkin."], c: 1 },
+            { q: "D 1010 K 6010 o‘tkazmasi nimani anglatadi?", a: ["Mol yetkazib beruvchidan materiallar kelib tushishi.", "Materiallar ombordan ishlab chiqarishga berilishi.", "Materiallar sotilishi."], c: 0 },
+            { q: "Materiallarni chetdan (chet eldan) import qilganda, bojxona boji material tannarxiga kiritiladimi?", a: ["Yo‘q, davr xarajatlariga yoziladi.", "Ha, sotib olish tannarxiga kiritiladi.", "Faqat korxona xohishiga ko‘ra."], c: 1 },
+            { q: "Inventarizasiyada aniqlangan ortiqcha materiallar qanday baholanadi?", a: ["Nominal qiymatda.", "Aniqlangan sanadagi joriy (bozor) qiymatida.", "Shartli ravishda 1 so‘mdan."], c: 1 },
+            { q: "Tekinga olingan materiallar qaysi daromad turiga kiritiladi?", a: ["9010 «Mahsulot sotishdan daromad»", "9390 «Boshqa operasion daromadlar»", "8530 «Tekinga olingan mulk»"], c: 2 },
+            { q: "FIFO usuli bo‘yicha TMZlar qanday hisobdan chiqariladi?", a: ["Oxirgi kelganlar birinchi chiqadi.", "Birinchi kelganlar birinchi chiqadi.", "O‘rtacha narx bo‘yicha chiqadi."], c: 1 },
+            { q: "Qaysi holatda korxona QQS summasini zachyotga (hisobga) ololmaydi?", a: ["Korxona QQS to‘lovchisi bo‘lmasa.", "Materiallar ishlab chiqarish uchun olingan bo‘lsa.", "Hisobvaraq-faktura elektron shaklda bo‘lsa."], c: 0 },
+            { q: "Omborda materiallar saqlanish muddati tugab, yaroqsiz holga kelsa, qanday hujjat tuziladi?", a: ["Hisobdan chiqarish (spisanie) dalolatnomasi.", "Kirim orderi.", "Ichki yukxat."], c: 0 },
+            { q: "D 9420 K 1080 o‘tkazmasi nimani bildiradi?", a: ["Inventarni sotish.", "Inventarni ma’muriy maqsadlar uchun foydalanishga berish.", "Inventarni ta’mirlash."], c: 1 },
+            { q: "Qarz shartnomasi bo‘yicha olingan materiallarga bo‘lgan mulk huquqi qachon o‘tadi?", a: ["Pul to‘langanda.", "Material qabul qilib olingan paytda (agar shartnomada boshqa muddat bo‘lmasa).", "Shartnoma imzolanganda."], c: 1 },
+            { q: "1510 «Materiallarni tayyorlash va xarid qilish» schyoti qachon qo‘llaniladi?", a: ["Materiallar hisob baholarida (planovaya sena) yuritilganda.", "Faqat importda.", "Har qanday xaridda."], c: 0 },
+            { q: "Transport-tayyorlov xarajatlari (TTX) material tannarxiga qanday taqsimlanadi?", a: ["O‘rtacha foiz bo‘yicha yoki bevosita material qiymatiga qo‘shish orqali.", "Faqat oylik maoshga qarab.", "Taqsimlanmaydi, doimo 9420 da qoladi."], c: 0 },
+            { q: "Ishonchnomada rahbarning imzosi bo‘lmasa, bu ishonchnoma haqiqiymi?", a: ["Ha, muhr bo‘lsa kifoya.", "Yo‘q, u haqiqiy emas deb hisoblanadi.", "Faqat bosh buxgalter imzosi bo‘lsa yetarli."], c: 1 },
+            { q: "Ustav fondiga ulush sifatida kiritilgan materiallar qaysi schyot debeti bilan aks etadi?", a: ["4610", "1000 guruhi schyotlari", "8330"], c: 1 },
+            { q: "D 2010 K 1010 o‘tkazmasi nimani anglatadi?", a: ["Xom-ashyo asosiy ishlab chiqarishga sarflandi.", "Xom-ashyo sotildi.", "Xom-ashyo omborga qaytarildi."], c: 0 },
+            { q: "Sotuvchi (vositachi)ga komissiya shartnomasi bo‘yicha berilgan tovarlar qaysi schyotda aks etadi?", a: ["2910", "2960 «Komissiyaga berilgan tovarlar»", "9020"], c: 1 },
+            { q: "Sotilgan tovarlarning tannarxi qaysi schyotda shakllanadi?", a: ["9410", "9120", "4010"], c: 1 },
+            { q: "Inventarizasiyada kamomad aniqlanib, aybdor shaxs to‘lab berishi belgilansa, qanday o‘tkazma beriladi?", a: ["D 4730 K 1010 (yoki 5910)", "D 9430 K 1010", "D 2010 K 1010"], c: 0 },
+            { q: "Elektron hisobvaraq-faktura (EHF) tovar jo‘natilgandan keyin necha kun ichida taqdim etilishi kerak?", a: ["O‘sha kunning o‘zida.", "10 kun ichida.", "Oy oxirigacha."], c: 1 },
+            { q: "TMZlarni baholashning \"O‘rtacha tortilgan qiymat\" usuli qanday hisoblanadi?", a: ["Har kuni alohida.", "Jamlangan summaga ko‘ra har bir kirimdan keyin yoki oy oxirida.", "Faqat sotish vaqtida."], c: 1 },
+            { q: "Vositachi (komissioner) sotgan tovarlari to‘g‘risida hisobotni qachon berishi kerak?", a: ["Shartnomada ko‘rsatilgan muddatda (odatda oy yakunida).", "1 yil ichida.", "Faqat tovar tugaganda."], c: 0 },
+            { q: "D 1080 K 6010 o‘tkazmasi?", a: ["Inventar va xo‘jalik jihozlari xarid qilindi.", "Inventar ishlab chiqarishga berildi.", "Inventar sotildi."], c: 0 },
+            { q: "Materiallarni omborlararo ko‘chirish (ombor 1 dan ombor 2 ga) qaysi hujjat bilan rasmiylashtiriladi?", a: ["Hisobvaraq-faktura.", "Ichki joylashish joyini o‘zgartirish yukxati.", "Ishonchnoma."], c: 1 },
+            { q: "Xom-ashyoni qayta ishlash uchun chetga berishda mulk huquqi kimda qoladi?", a: ["Qayta ishlovchida.", "Buyurtmachida (beruvchida).", "Davlatda."], c: 1 },
+            { q: "Kichik qiymatli buyumlar foydalanishga berilganda, ularning tezkor hisobi qaysi schyotda davom ettiriladi?", a: ["1080", "Balansdan tashqari 014 schyotda.", "0100"], c: 1 },
+            { q: "QQS to‘lovchisi bo‘lmagan korxona uchun tovar tannarxiga QQS summasi kiritiladimi?", a: ["Yo‘q, u zachyot qilinadi.", "Ha, tannarxning bir qismi hisoblanadi.", "Faqat yarmi kiritiladi."], c: 1 },
+            { q: "Inventarizasiya jarayonida \"Solishtirish qaydnomasi\" nima uchun tuziladi?", a: ["Faoliyatni to'xtatish uchun.", "Buxgalteriya hisobi ma’lumotlari va haqiqiy mavjud qoldiq o‘rtasidagi tafovutni aniqlash uchun.", "Yangi xodimni ishga olish uchun."], c: 1 },
+            { q: "D 1010 K 1070 o‘tkazmasi nimani bildiradi?", a: ["Qayta ishlashdan qaytib kelgan materiallar omborga kirim qilindi.", "Materiallar qayta ishlashga berildi.", "Materiallar sotildi."], c: 0 },
+            { q: "Korxona o‘z ehtiyoji uchun o‘zida tayyorlagan materiallar qanday tannarxda hisobga olinadi?", a: ["Faqat xom-ashyo narxida.", "Haqiqiy ishlab chiqarish tannarxi bo‘yicha (xom-ashyo + ish haqi + soliqlar + SSX).", "Bozor narxida."], c: 1 },
+            { q: " \"Limit-zabor kartasi\" qanday holatlarda qo‘llaniladi?", a: ["Materiallar ishlab chiqarishga muntazam ravishda limit asosida berilganda.", "Materiallar bir marta sotilganda.", "Maosh to‘langanda."], c: 0 },
+            { q: "D 2910 K 6010 o‘tkazmasi?", a: ["Tovar xarid qilindi.", "Tovar sotildi.", "Tovar qaytarildi."], c: 0 },
+            { q: "Chakana savdo do‘konida \"Savdo ustamasi\" qaysi schyotda hisobga olinadi?", a: ["9020", "2980", "9410"], c: 1 },
+            { q: "Materiallarni chiqib ketishidan ko‘rilgan zarar qayerda aks etadi?", a: ["9430 «Boshqa operasion xarajatlar»", "9220 «Boshqa aktivlarning chiqib ketishi»", "2010"], c: 1 },
+            { q: "Sotuvchi xaridordan garov qiymati (tara uchun) olsa, bu qanday aks etadi?", a: ["Daromad sifatida.", "Majburiyat sifatida (6990 yoki 4890).", "Foyda sifatida."], c: 1 },
+            { q: "D 1060 K 6010 o‘tkazmasi?", a: ["Idish va idishbop materiallar kirim qilindi.", "Idish sotildi.", "Idish foydalanishga berildi."], c: 0 },
+            { q: "BHMS 4-songa ko‘ra, TMZ tarkibiga nima kirmaydi?", a: ["Tayyor mahsulot.", "Asosiy vositalar.", "Tugallanmagan ishlab chiqarish."], c: 1 },
+            { q: "Inventarizasiyada aniqlangan materiallar kamomadi tabiiy yo‘qolish normalari doirasida bo‘lsa, qayerga yoziladi?", a: ["Mahsulot tannarxiga yoki xarajatlarga.", "Aybdor shaxsga.", "Ustav fondini kamaytirishga."], c: 0 },
+            { q: "D 9410 K 2980 o‘tkazmasi (chakana savdoda)?", a: ["Tovar sotilganda ustamani hisobdan chiqarish.", "Ustama qo‘shish.", "Tovar kirim qilish."], c: 0 },
+            { q: "Korxona 1 120 000 so‘mga material sotib oldi (QQS 12% ichida). Korxona QQS to‘lovchisi bo‘lsa, 1010-schyotga qancha summa yoziladi?", a: ["1 120 000", "1 000 000", "120 000"], c: 1 },
+            { q: "Sotilgan mahsulot qaytarib kelganda (vozvrat), qaysi schyot debetlanadi?", a: ["9010 (daromadni kamaytirish yoki 9050)", "2010", "9430"], c: 0 },
+            { q: "Balansdan tashqari 002-schyotda nimalar hisobga olinadi?", a: ["Mas’ul saqlashga qabul qilingan TMZlar.", "Korxonaning o‘z materiallari.", "Kelajakdagi daromadlar."], c: 0 },
+            { q: "D 1010 K 1090 o‘tkazmasi?", a: ["Boshqa materiallarni xom-ashyo sifatida qayta tasniflash.", "Materialni sotish.", "Materialni yo‘qotish."], c: 0 },
+            { q: "Materiallarni sotishdan tushgan tushum qaysi daromad schyotida aks etadi?", a: ["9010", "9320 «Boshqa aktivlarning chiqib ketishidan daromadlar»", "9390"], c: 1 },
+            { q: "Sotib olingan tovarning tarasi (idishi) alohida ko‘rsatilmagan bo‘lsa, u qanday hisobga olinadi?", a: ["Tovar qiymatida.", "Alohida schyotda.", "Hisobga olinmaydi."], c: 0 },
+            { q: "D 4730 K 5910 o‘tkazmasi?", a: ["Kamomadni aybdor shaxs hisobiga yozish.", "Kamomadni kassa orqali to‘lash.", "Kamomadni xarajatga yozish."], c: 0 },
+            { q: "Materiallar omborga kirim qilinganda \"Kirim orderi\" raqami qaysi hujjatda ko‘rsatiladi?", a: ["Hisobvaraq-fakturada.", "Tovar-transport yukxatida.", "Har ikkala hujjatda qayd etilishi mumkin."], c: 2 },
+            { q: "LIFO usuli O‘zbekiston buxgalteriya hisobi standartlarida qo‘llaniladimi?", a: ["Ha.", "Yo‘q (BHMS 4-sonidan chiqarilgan).", "Faqat soliq hisobida."], c: 1 },
+            { q: "Materiallar qiymati BHMning 50 baravaridan ko‘p va foydalanish muddati 1 yildan ortiq bo‘lsa, u:", a: ["TMZ (1000 guruhi).", "Asosiy vosita (0100 guruhi).", "Nomoddiy aktiv."], c: 1 },
+            { q: "D 1080 K 1010 o‘tkazmasi?", a: ["Xom-ashyoni xo‘jalik anjomi sifatida kirim qilish.", "Materialni sotish.", "Inventarni xom-ashyoga aylantirish."], c: 0 },
+            { q: "Eski shinalar va akkumulyatorlar qaysi schyotda hisobga olinadi?", a: ["1010", "1090 «Boshqa materiallar» yoki 1050", "0100"], c: 1 },
+            { q: "TMZlar bo‘yicha \"Solishtirish qaydnomasi\"da aniqlangan \"ortiqcha\" (surplus) summa soliqqa tortiladimi?", a: ["Ha, u foyda solig‘i ob’ekti hisoblanadi.", "Yo‘q.", "Faqat 50 foizi."], c: 0 },
+            { q: "Inventarizasiya qachon o‘tkazilishi majburiy emas?", a: ["Korxona qayta tashkil etilganda.", "Har oylik maosh to‘lashdan oldin.", "Yong‘in yoki tabiiy ofat yuz berganda."], c: 1 }
+        ];
+
+        const App = () => {
+            const [gameState, setGameState] = useState('welcome'); // welcome, quiz, result
+            const [currentIdx, setCurrentIdx] = useState(0);
+            const [userAnswers, setUserAnswers] = useState([]);
+            const [score, setScore] = useState(0);
+
+            const handleStart = () => {
+                setGameState('quiz');
+                setCurrentIdx(0);
+                setUserAnswers([]);
+                setScore(0);
+            };
+
+            const handleAnswer = (choiceIdx) => {
+                const isCorrect = choiceIdx === questionsData[currentIdx].c;
+                if (isCorrect) setScore(prev => prev + 1);
+                
+                const newAnswers = [...userAnswers, { 
+                    qIdx: currentIdx, 
+                    userChoice: choiceIdx, 
+                    isCorrect 
+                }];
+                setUserAnswers(newAnswers);
+
+                if (currentIdx < questionsData.length - 1) {
+                    setCurrentIdx(currentIdx + 1);
+                } else {
+                    setGameState('result');
+                }
+            };
+
+            const progress = ((currentIdx + 1) / questionsData.length) * 100;
+
+            if (gameState === 'welcome') {
+                return (
+                    <div className="min-h-screen flex items-center justify-center p-4">
+                        <div className="glass max-w-2xl w-full p-8 rounded-3xl shadow-2xl border border-white text-center">
+                            <div className="flex justify-center mb-6">
+                                <div className="p-4 bg-teal-100 rounded-2xl text-teal-600">
+                                    <Icons.Calculator />
+                                </div>
+                            </div>
+                            <h1 className="text-3xl font-bold text-slate-800 mb-2 tracking-tight">FAXR MADAD KONSALT</h1>
+                            <p className="text-slate-500 mb-8">Buxgalteriya Simulyatori: Tovar-moddiy zaxiralari bo‘yicha amaliy test</p>
+                            
+                            <div className="grid grid-cols-2 gap-4 mb-8 text-left">
+                                <div className="bg-slate-50 p-4 rounded-xl">
+                                    <span className="block text-xs font-semibold text-slate-400 uppercase">Savollar soni</span>
+                                    <span className="text-lg font-bold text-slate-700">60 ta</span>
+                                </div>
+                                <div className="bg-slate-50 p-4 rounded-xl">
+                                    <span className="block text-xs font-semibold text-slate-400 uppercase">Yo'nalish</span>
+                                    <span className="text-lg font-bold text-slate-700">TMZ Hisobi</span>
+                                </div>
+                            </div>
+
+                            <button 
+                                onClick={handleStart}
+                                className="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold py-4 rounded-2xl transition-all shadow-lg shadow-teal-200 active:scale-95"
+                            >
+                                Simulyatsiyani boshlash
+                            </button>
+                        </div>
+                    </div>
+                );
+            }
+
+            if (gameState === 'quiz') {
+                const currentQuestion = questionsData[currentIdx];
+                return (
+                    <div className="min-h-screen py-8 px-4 flex flex-col items-center">
+                        <div className="max-w-3xl w-full">
+                            {/* Header */}
+                            <div className="flex justify-between items-center mb-6 px-2">
+                                <div>
+                                    <h2 className="text-sm font-semibold text-slate-400 uppercase tracking-wider">Simulyator</h2>
+                                    <p className="text-lg font-bold text-slate-800">TMZ Bo‘yicha Nazorat</p>
+                                </div>
+                                <div className="text-right">
+                                    <span className="text-xs font-bold text-teal-600 bg-teal-50 px-3 py-1 rounded-full border border-teal-100">
+                                        Savol: {currentIdx + 1} / {questionsData.length}
+                                    </span>
+                                </div>
+                            </div>
+
+                            {/* Progress Bar */}
+                            <div className="w-full bg-slate-200 h-2 rounded-full mb-8 overflow-hidden">
+                                <div className="progress-bar bg-teal-500 h-full" style={{ width: `${progress}%` }}></div>
+                            </div>
+
+                            {/* Question Card */}
+                            <div className="glass p-8 rounded-3xl shadow-xl border border-white mb-6">
+                                <h3 className="text-xl font-medium text-slate-800 leading-relaxed mb-8">
+                                    {currentQuestion.q}
+                                </h3>
+
+                                <div className="space-y-4">
+                                    {currentQuestion.a.map((ans, i) => (
+                                        <button
+                                            key={i}
+                                            onClick={() => handleAnswer(i)}
+                                            className="option-card w-full text-left p-5 rounded-2xl border-2 border-slate-100 hover:border-teal-400 hover:bg-teal-50 transition-all flex items-center group"
+                                        >
+                                            <div className="w-8 h-8 rounded-lg bg-slate-100 flex-shrink-0 flex items-center justify-center text-sm font-bold text-slate-500 mr-4 group-hover:bg-teal-200 group-hover:text-teal-700 transition-colors">
+                                                {String.fromCharCode(65 + i)}
+                                            </div>
+                                            <span className="text-slate-700 font-medium">{ans}</span>
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
+
+            if (gameState === 'result') {
+                const percent = Math.round((score / questionsData.length) * 100);
+                return (
+                    <div className="min-h-screen py-12 px-4 flex flex-col items-center">
+                        <div className="max-w-4xl w-full">
+                            <div className="glass p-8 rounded-3xl shadow-2xl text-center border border-white mb-8">
+                                <div className="flex justify-center mb-4">
+                                    <Icons.Trophy />
+                                </div>
+                                <h2 className="text-3xl font-bold text-slate-800 mb-2">Simulyatsiya yakunlandi!</h2>
+                                <p className="text-slate-500 mb-6">Sizning natijangiz:</p>
+                                
+                                <div className="flex justify-center gap-6 mb-8">
+                                    <div className="bg-teal-50 px-8 py-4 rounded-2xl border border-teal-100">
+                                        <span className="block text-xs font-bold text-teal-600 uppercase">To'g'ri javob</span>
+                                        <span className="text-3xl font-black text-teal-700">{score} / {questionsData.length}</span>
+                                    </div>
+                                    <div className="bg-slate-50 px-8 py-4 rounded-2xl border border-slate-100">
+                                        <span className="block text-xs font-bold text-slate-400 uppercase">Foizda</span>
+                                        <span className="text-3xl font-black text-slate-700">{percent}%</span>
+                                    </div>
+                                </div>
+
+                                <button 
+                                    onClick={handleStart}
+                                    className="px-8 py-3 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-xl transition-all"
+                                >
+                                    Qayta topshirish
+                                </button>
+                            </div>
+
+                            {/* Detailed Review */}
+                            <div className="space-y-4">
+                                <h3 className="text-xl font-bold text-slate-800 px-4">Batafsil tahlil</h3>
+                                {userAnswers.map((item, index) => {
+                                    const q = questionsData[item.qIdx];
+                                    return (
+                                        <div key={index} className={`p-6 rounded-2xl border-l-4 ${item.isCorrect ? 'bg-white border-teal-500' : 'bg-white border-red-500'} shadow-sm`}>
+                                            <p className="font-semibold text-slate-800 mb-4">{index + 1}. {q.q}</p>
+                                            <div className="space-y-2">
+                                                <div className={`flex items-start gap-2 p-3 rounded-xl ${item.isCorrect ? 'bg-teal-50' : 'bg-red-50'}`}>
+                                                    <span className="flex-shrink-0 mt-0.5">
+                                                        {item.isCorrect ? <Icons.CheckCircle /> : <Icons.XCircle />}
+                                                    </span>
+                                                    <div>
+                                                        <p className="text-xs font-bold text-slate-400 uppercase">Sizning javobingiz</p>
+                                                        <p className={`font-medium ${item.isCorrect ? 'text-teal-700' : 'text-red-700'}`}>{q.a[item.userChoice]}</p>
+                                                    </div>
+                                                </div>
+                                                {!item.isCorrect && (
+                                                    <div className="flex items-start gap-2 p-3 rounded-xl bg-teal-50 ml-4 border border-teal-100">
+                                                        <span className="flex-shrink-0 mt-0.5 text-teal-600"><Icons.CheckCircle /></span>
+                                                        <div>
+                                                            <p className="text-xs font-bold text-teal-500 uppercase tracking-tighter">To'g'ri javob</p>
+                                                            <p className="font-medium text-teal-800">{q.a[q.c]}</p>
+                                                        </div>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
